@@ -1,0 +1,10 @@
+{
+  "alert": true,
+  "date": "2026-12-03",
+  "date_cn": "2026年12月3日",
+  "stage": "生成中止",
+  "reason": "FAIL: 仍存在硬性问题，本轮不产出、不推送",
+  "detail": "FAIL: 仍存在硬性问题，本轮不产出、不推送",
+  "run_url": "https://github.com/michaeldzh/newshub/actions/runs/47211145679",
+  "generated_at": "2026-12-03 21:52:55"
+}
