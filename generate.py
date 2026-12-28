@@ -976,9 +976,7 @@ a{{color:#2d6cdf;text-decoration:none}}
 <p>日期：<b class="k">{esc(payload.get('date_cn'))}</b>　失败阶段：<b class="k">{esc(payload.get('stage'))}</b></p>
 <p>直接原因：<b class="k">{esc(payload.get('reason'))}</b></p>
 </div>
-<p>本邮件由流水线自带的「失败兜底」发出。生成脚本本轮没有产出可发布的日报，
-于是把失败原因写成了这一页，借既有的发信步骤送达 —— 目的是不再出现
-「整天没出稿、却无人知晓」的情况。</p>
+<p>本轮未生成可发布的日报，已跳过邮件发送。</p>
 <p>排查入口：<a href="{esc(payload.get('run_url'))}" target="_blank">{esc(payload.get('run_url'))}</a></p>
 <h3>完整诊断</h3>
 <pre>{esc(payload.get('detail'))}</pre>
@@ -989,25 +987,7 @@ a{{color:#2d6cdf;text-decoration:none}}
 
 
 def emit_alert(stage, detail, extra=None):
-    """本轮不出稿时，把失败落盘成三份互为冗余的通报。
-
-    为什么不能用工作流的 `if: failure()` 步骤
-    ----------------------------------------
-    那需要改 `.github/workflows/ai-news.yml`，而本机 PAT 缺 `workflow` 作用域，
-    GitHub 一律 403 拒收（Contents API 与 Git Data API 同样被拒）。工作流默认又是
-    `if: success()`：生成步骤一失败，后面的「Push report to email」直接跳过 ——
-    失败于是彻底静默（9/20、9/23 用户都是几天后才发现）。
-
-    绕开方式：让生成步骤「成功」退出，但把失败写成通报，借既有的发信步骤送达：
-      ① 邮件   —— index.html 就是故障通报页，push_email.py 检测到 ALERT.json
-                  会改用「⚠️ 未出稿」主题，收件人第一眼就知道今天没有日报；
-      ② Pages  —— index.html 照常发布到站点；
-      ③ 仓库   —— ALERT.json 提交入库（下次出稿时自动删除），
-                  机器可读，且「有没有这个文件」本身就是判据；
-      ④ 运行页 —— 摘要写入 $GITHUB_STEP_SUMMARY，Actions 页面顶部可见。
-
-    本函数自身绝不抛异常：兜底逻辑把主流程再炸一次毫无意义。
-    """
+    """未出稿时保留 Pages、仓库和运行摘要中的诊断，用户邮件跳过本轮。"""
     detail = detail or ""
     payload = {
         "alert": True,
@@ -1022,7 +1002,7 @@ def emit_alert(stage, detail, extra=None):
     if extra:
         payload.update(extra)
 
-    # 半成品日报绝不外发 —— 宁可发通报，也不发一份没走完闸门的稿子
+    # 移除半成品日报，故障页仅用于诊断
     if os.path.exists(OUT_MD_PATH):
         os.remove(OUT_MD_PATH)
 
@@ -1054,21 +1034,13 @@ def emit_alert(stage, detail, extra=None):
 
 
 def _abort(stage, detail):
-    """失败收口：落盘通报，然后**返回 0**（而不是 1）。
-
-    为什么返回 0：见 emit_alert() 的说明 —— 只有让生成步骤成功，既有的发信步骤
-    才会执行，通报才能送出去。运行页变绿由 $GITHUB_STEP_SUMMARY 与仓库里的
-    ALERT.json 补偿，不会失去可见性。
-    """
+    """保留成功退出状态以便发布故障页，邮件步骤根据 ALERT.json 跳过。"""
     first = (detail or "").splitlines()[0][:200] if detail else ""
     print("\n" + "!" * 66)
     print(f"[ALERT] {stage}：{first}")
     print("!" * 66)
-    try:
-        emit_alert(stage, detail)
-    except Exception as e:  # noqa: BLE001
-        print(f"[ALERT] 通报落盘失败（不再抛出）：{type(e).__name__}: {e}")
-    print("[ALERT] 本轮不出稿；通报页将随既有的邮件步骤送达。")
+    emit_alert(stage, detail)
+    print("[ALERT] 本轮不出稿，跳过邮件发送。")
     return 0
 
 
@@ -1129,8 +1101,6 @@ def _run():
                     .replace("__CONTEXT__", context)
                     .replace("__DEDUP__", covered_block)
                     .replace("__LO__", str(lo)).replace("__HI__", str(hi)))
-    if not text.lstrip().startswith("#"):
-        text = f"# AI 资讯 24 小时 | {DATE_STR}\n\n" + text
 
     # 4) 闸门 + 缺口自愈
     dropped_all, final_items, final_sections = [], [], []
@@ -1203,6 +1173,10 @@ def _run():
     for w in warns:
         print(f"  [WARN] {w}")
 
+    # 邮件正文和附件共用终检后的新闻，禁止透传模型生成的前言。
+    text = dedup.render_report(
+        [f"# AI 资讯 24 小时 | {DATE_STR}", f"> 今日 {len(final_items)} 条"],
+        final_sections)
     with open(OUT_MD_PATH, "w", encoding="utf-8") as f:
         f.write(text)
     with open(os.path.join(REPORT_DIR, "index.html"), "w", encoding="utf-8") as f:

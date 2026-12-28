@@ -12,12 +12,7 @@
   - 附件 = 日报 Markdown 原文（供存档）
   - 主题 = "AI 资讯 24 小时 | YYYY年M月D日"，日期按北京时间且优先取文件名
 
-行为（本轮未出稿 —— 目录下存在**当日**的 ALERT.json）:
-  - 主题 = "⚠️ [AI 日报异常] YYYY年M月D日 未出稿 —— <原因>"
-  - 正文 = index.html（生成器写好的故障通报页）
-  - 附件 = ALERT.json（机器可读的故障记录），并标记高优先级
-  故障通报的三重送达（邮件 / Pages / 仓库 ALERT.json）见 generate.emit_alert()。
-  本文件只负责「邮件」这一路：让收件人第一眼就知道今天没有日报、以及为什么。
+本轮未出稿时跳过邮件，不向订阅者发送故障诊断。
 
 凭据（必须经由环境变量注入，绝不硬编码）:
   NEWS_SMTP_USER  发件人（默认 newshub01@163.com）
@@ -160,27 +155,20 @@ def main():
     if md_path is not None:
         md_path = resolve_path(md_path)
 
-    alert = load_alert()
-    if alert:
-        # 故障通报模式：今天没有日报，正文就是通报页
-        if not os.path.exists(html_path):
-            print("ERROR: 故障通报页不存在：%s" % html_path, file=sys.stderr)
-            sys.exit(1)
-        subject = "⚠️ [AI 日报异常] %s 未出稿 —— %s" % (
-            alert.get("date_cn") or today_bj(),
-            (alert.get("reason") or "未知原因")[:40])
-        attachment = os.path.join(SCRIPT_DIR, ALERT_NAME)
-    else:
-        if md_path is None:
-            md_path = pick_latest_md()
-        if not md_path or not os.path.exists(md_path):
-            print("ERROR: 未找到日报 Markdown。当前目录：%s" % SCRIPT_DIR, file=sys.stderr)
-            sys.exit(1)
-        if not os.path.exists(html_path):
-            print("ERROR: 未找到 HTML 正文：%s" % html_path, file=sys.stderr)
-            sys.exit(1)
-        subject = subject_from(md_path)
-        attachment = md_path
+    if load_alert():
+        print("本轮未出稿，跳过邮件发送。")
+        return
+
+    if md_path is None:
+        md_path = pick_latest_md()
+    if not md_path or not os.path.exists(md_path):
+        print("ERROR: 未找到日报 Markdown。当前目录：%s" % SCRIPT_DIR, file=sys.stderr)
+        sys.exit(1)
+    if not os.path.exists(html_path):
+        print("ERROR: 未找到 HTML 正文：%s" % html_path, file=sys.stderr)
+        sys.exit(1)
+    subject = subject_from(md_path)
+    attachment = md_path
 
     with open(html_path, "r", encoding="utf-8") as f:
         html = f.read()
@@ -189,9 +177,6 @@ def main():
     msg["Subject"] = Header(subject, "utf-8")
     msg["From"] = SENDER
     msg["To"] = RECIPIENT
-    if alert:
-        msg["X-Priority"] = "1"
-        msg["Importance"] = "high"
     msg.attach(MIMEText(html, "html", "utf-8"))
     attach_file(msg, attachment, "octet-stream")
 
@@ -200,9 +185,8 @@ def main():
         s.login(SENDER, AUTH)
         s.sendmail(SENDER, [RECIPIENT], msg.as_string())
 
-    print("OK: 邮件已发送 | 模式=%s | 主题=%s | 收件人=%s | 附件=%s"
-          % ("故障通报" if alert else "正常日报", subject, RECIPIENT,
-             os.path.basename(attachment)))
+    print("OK: 邮件已发送 | 主题=%s | 收件人=%s | 附件=%s"
+          % (subject, RECIPIENT, os.path.basename(attachment)))
 
 
 if __name__ == "__main__":
