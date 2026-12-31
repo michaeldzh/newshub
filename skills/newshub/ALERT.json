@@ -1,10 +1,10 @@
 {
   "alert": true,
-  "date": "2026-12-30",
-  "date_cn": "2026年12月30日",
+  "date": "2026-12-31",
+  "date_cn": "2026年12月31日",
   "stage": "生成中止",
-  "reason": "ERROR: LLM 调用失败：agnes-3.0-flash → 400: {\"error\":{\"message\":\"无法生成该内容，请修改提示词后重试 (request id: 20261230044233134321127Mqca7Tkw)\",\"type\":\"invalid_request_error\",\"param\":\"prompt\",\"code\":\"content_policy_violation\"}}",
-  "detail": "ERROR: LLM 调用失败：agnes-3.0-flash → 400: {\"error\":{\"message\":\"无法生成该内容，请修改提示词后重试 (request id: 20261230044233134321127Mqca7Tkw)\",\"type\":\"invalid_request_error\",\"param\":\"prompt\",\"code\":\"content_policy_violation\"}}",
-  "run_url": "https://github.com/michaeldzh/newshub/actions/runs/52680685354",
-  "generated_at": "2026-12-30 04:42:48"
+  "reason": "ERROR: LLM 调用失败：agnes-3.0-flash → 400: {\"error\":{\"message\":\"无法生成该内容，请修改提示词后重试 (request id: 2026123104464257102630b2IQWX3n)\",\"type\":\"invalid_request_error\",\"param\":\"prompt\",\"code\":\"content_policy_violation\"}}",
+  "detail": "ERROR: LLM 调用失败：agnes-3.0-flash → 400: {\"error\":{\"message\":\"无法生成该内容，请修改提示词后重试 (request id: 2026123104464257102630b2IQWX3n)\",\"type\":\"invalid_request_error\",\"param\":\"prompt\",\"code\":\"content_policy_violation\"}}",
+  "run_url": "https://github.com/michaeldzh/newshub/actions/runs/52903556114",
+  "generated_at": "2026-12-31 04:46:57"
 }
